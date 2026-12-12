@@ -1,133 +1,270 @@
-# EventHub: Event Ticket Booking System
+# EventHub — Event Ticket Booking System
 
-A light, monolithic full-stack app: **FastAPI + MongoDB** backend (MVC layout, cookie-based JWT auth) and a **React + Tailwind** single-page frontend served by the same process. One service, one deploy, no Node build step.
+Full-stack implementation of the Incubyte TDD Kata: Event Ticket Booking System. EventHub allows users to discover upcoming events, book tickets and manage their reservations. Administrators can manage events and seat availability.
 
-## Dependencies (kept minimal)
+The application uses a monolithic architecture: FastAPI serves both the REST API and the React single-page application, with MongoDB for persistent storage. No separate Node.js build or frontend server is required.
 
-| Runtime (4) | Why |
+## Live demo
+
+**Application:** [EventHub Live Demo](https://incubyte-test.onrender.com/)
+
+**API documentation:** [Swagger UI](https://incubyte-test.onrender.com/docs)
+
+### Demo admin account
+
+| Field | Value |
 |---|---|
-| `fastapi` | web framework (brings pydantic and starlette) |
-| `uvicorn` | server |
-| `pymongo[srv]` | MongoDB driver (`srv` is needed for Atlas `mongodb+srv://` URIs) |
-| `PyJWT` | signing and verifying tokens |
+| Email | `admin@example.com` |
+| Password | `931080` |
+| Role | Administrator |
 
-Tests only (install separately): `pip install pytest mongomock httpx`.
-Frontend: React 18, htm and Tailwind are loaded from CDNs in `static/index.html`, so there is nothing to install or build.
-Password hashing uses Python's built-in `hashlib.scrypt`, so there is no bcrypt dependency.
+These are shared assessment-only credentials for an isolated demo environment. Regular users can register their own accounts. The admin account must already exist; `ADMIN_EMAILS` alone does not create it. Render may take time to wake after inactivity.
 
-## Architecture (MVC)
+## Technology stack
 
-```
-main.py                  FastAPI app: routers, error handler, serves static/
-static/                  V: React SPA (index.html + app.js)
-src/
-  config.py              environment settings (fails fast on a weak SECRET_KEY)
-  errors.py              AppError (business-rule failures -> HTTP status)
-  data/db.py             MongoDB client, collections, unique indexes
-  models/                M: request schemas (validation) + response serialisers
-  routes/                URL -> controller wiring, auth dependencies
-  controllers/           C: validated input -> services -> response
-  services/              business logic: auth (hash + JWT), rules, events, bookings
-  middleware/auth.py     get_active_user (JWT cookie -> user), require_admin
-tests/                   pytest suite
-```
-
-Request flow: `route -> controller -> service -> database`. Pure business rules live in `services/rules.py` and are unit tested without a database.
-
-## Security design
-
-| Concern | Choice |
+| Layer | Technology |
 |---|---|
-| Token | JWT **HS256**, algorithm pinned in code, so `alg: none` and algorithm-confusion tokens are rejected |
-| Claims | `sub`, `iat`, `exp` (30 min), `iss`, `jti`; all required on decode |
-| Secret | `SECRET_KEY` from the environment; the app will not start if it is shorter than 32 characters |
-| Transport | Token in an **httpOnly**, `SameSite=Lax`, `Secure` cookie; JavaScript can never read it |
-| Passwords | Salted scrypt, constant-time compare, 8 to 128 characters |
-| Login errors | Same message for unknown email and wrong password, with a dummy hash check to even out timing |
-| Roles | Read from the database on every request, never trusted from the token |
-| Overselling | Seats reserved by one atomic `find_one_and_update`, so concurrent bookings cannot oversell |
-| Search | User text is `re.escape`d, so it cannot be used as a regex |
-| UI | React escapes all rendered text |
-
-## Run locally
-
-Requirements: Python 3.11+ and a running MongoDB (local or Atlas).
-
-```bash
-python -m venv .venv && source .venv/bin/activate
-pip install -r requirements.txt
-
-# edit .env: set MONGODB_URI (if using Atlas) and ADMIN_EMAILS (your email)
-
-uvicorn main:app --reload
-```
-
-- App: http://localhost:8000 (register with the email you put in `ADMIN_EMAILS` to get the admin "Manage" tab)
-- API docs: http://localhost:8000/docs
-
-The frontend loads React and Tailwind from CDNs, so the browser needs internet access.
+| Backend | Python, FastAPI, Uvicorn |
+| Database | MongoDB, PyMongo |
+| Frontend | HTML5, CSS3, React 18, htm, Tailwind CSS (CDN) |
+| Authentication | PyJWT, HTTP-only cookies, hashlib.scrypt |
+| Testing | pytest, mongomock, httpx |
+| Deployment | Render, MongoDB Atlas |
 
 ## Features
 
-- Register and log in; sessions use the httpOnly JWT cookie
-- Dashboard of upcoming events with search by name, venue, category, date range and price range
-- **Book** with a ticket-count chooser and live total; disabled when sold out or already started
-- **My bookings** with a Cancel button where cancelling is still allowed
-- **Admin** tab: add, edit and delete events, and add seats
+- User registration, login and logout with JWT authentication.
+- Upcoming events dashboard with filters for name, venue, category, date and price.
+- Ticket quantity selection and live total price; booking disabled for sold-out or started events.
+- Personal booking history and eligible booking cancellation.
+- Admin-only event creation, editing, deletion and seat additions.
+- Persistent event, user and booking records in MongoDB.
 
-## API
+## Application screenshots
 
-| Method | Path | Access |
-|---|---|---|
-| POST | `/api/auth/register`, `/api/auth/login`, `/api/auth/logout` | public |
-| GET | `/api/auth/me` | logged in |
-| POST | `/api/events` | admin |
-| GET | `/api/events` (upcoming), `/api/events/search`, `/api/events/{id}` | logged in |
-| PUT / DELETE | `/api/events/{id}` | admin |
-| POST | `/api/events/{id}/add-seats` `{ "seats": 50 }` | admin |
-| POST | `/api/events/{id}/book` `{ "tickets": 2 }` | logged in |
-| GET | `/api/bookings/me` | logged in |
-| POST | `/api/bookings/{id}/cancel` | booking owner |
+### Login page
 
-Search params: `name`, `venue`, `category`, `date_from`, `date_to`, `min_price`, `max_price`.
+![Login page](screenshots/login.webp)
 
-Rules enforced: unique event code (case-insensitive), whole-number tickets of at least 1 and no more than the seats left, no booking of started events, price at time of booking stored on each booking, owner-only cancellation before the event starts, and no double cancellation (seats are returned exactly once).
+### Administrator dashboard
 
-## Tests
+![Admin dashboard](screenshots/admin-dashboard.webp)
 
-```bash
-pip install pytest mongomock httpx
-pytest -v
+The Manage navigation item is available to administrators.
+
+### User dashboard
+
+![User dashboard](screenshots/user-dashboard.webp)
+
+Regular users can access Events and My bookings without the admin Manage tab. These screenshots show the empty-state dashboard before events have been added.
+
+<!-- Add screenshots of registration, populated events, ticket booking, My bookings and the admin Manage form after capturing them. -->
+
+## Architecture
+
+The project follows an MVC-inspired layered structure with separate routes, controllers, services and persistence logic.
+
+```text
+main.py                  Application entry point, routers and static serving
+static/                  React SPA (index.html and app.js)
+src/
+  config.py              Environment configuration
+  errors.py              Business errors and HTTP status mapping
+  data/db.py             MongoDB client, collections and indexes
+  models/                Request schemas and response serializers
+  routes/                REST endpoints and authentication dependencies
+  controllers/           Request orchestration
+  services/              Authentication, events, bookings and business rules
+  middleware/auth.py     Current-user and admin authorization dependencies
+tests/                   Automated tests
+prompts/                 AI conversation history
+requirements.txt         Runtime dependencies
+pytest.ini               Test configuration
+render.yaml              Deployment configuration
 ```
 
-API tests run against `mongomock` (`MONGODB_URI=mongomock://`, set in `tests/conftest.py`), so no MongoDB server is needed.
+Request flow: `Route → Controller → Service → MongoDB`.
 
-**Test report:** _paste the output of the command above here before submitting._
+Pure business rules are isolated in `services/rules.py` so they can be tested independently of the database.
 
-**Screenshots:** _add screenshots of the login page, dashboard, My bookings and Manage page._
+## Local setup
 
-## Deploy on Render
+Prerequisites: Python 3.11+, Git, a running MongoDB instance or MongoDB Atlas cluster, and internet access for frontend CDN assets.
 
-1. Create a free cluster on **MongoDB Atlas**, add a database user, and under *Network Access* allow `0.0.0.0/0` (Render's free tier has no fixed IP). Copy the connection string.
-2. Push this repo to GitHub.
-3. In Render: **New > Blueprint**, select the repo (it reads `render.yaml`).
-4. Set `MONGODB_URI` (your Atlas string) and `ADMIN_EMAILS` (your admin email) when prompted. `SECRET_KEY` is generated for you.
-5. Open `https://<your-service>.onrender.com`. Health check: `/health`.
+Clone your repository and open its root directory.
 
-Free-tier services sleep after inactivity, so the first request can take a while.
+### Windows (PowerShell)
+
+```powershell
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install -r requirements.txt
+```
+
+### Linux / macOS
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements.txt
+```
+
+### Environment configuration
+
+Create a `.env` file in the project root using the settings below. Replace placeholders with your own values. Never commit credentials or the `.env` file.
+
+```dotenv
+MONGODB_URI=mongodb://localhost:27017/
+SECRET_KEY=REPLACE_WITH_A_RANDOM_SECRET_AT_LEAST_32_CHARACTERS
+ADMIN_EMAILS=admin@example.com
+```
+
+For Atlas, replace `MONGODB_URI` with your Atlas connection string. Generate a secret using:
+
+```bash
+python -c "import secrets; print(secrets.token_hex(32))"
+```
+
+### Start the backend and frontend
+
+```bash
+python -m uvicorn main:app --reload
+```
+
+| Resource | URL |
+|---|---|
+| Web application | http://127.0.0.1:8000/ |
+| Swagger API documentation | http://127.0.0.1:8000/docs |
+| Health check | http://127.0.0.1:8000/health |
+
+The frontend is served by FastAPI automatically. Register with an email listed in `ADMIN_EMAILS` to access administrator features. Use a password meeting the configured validation rules (the original design specifies at least eight characters). Add a future event through Manage, then use a regular account to test booking and cancellation.
+
+## REST API
+
+| Method | Endpoint | Access |
+|---|---|---|
+| POST | `/api/auth/register` | Public |
+| POST | `/api/auth/login` | Public |
+| POST | `/api/auth/logout` | Public |
+| GET | `/api/auth/me` | Authenticated |
+| POST | `/api/events` | Admin |
+| GET | `/api/events` | Authenticated |
+| GET | `/api/events/search` | Authenticated |
+| GET | `/api/events/{id}` | Authenticated |
+| PUT | `/api/events/{id}` | Admin |
+| DELETE | `/api/events/{id}` | Admin |
+| POST | `/api/events/{id}/book` | Authenticated |
+| POST | `/api/events/{id}/add-seats` | Admin |
+| GET | `/api/bookings/me` | Authenticated |
+| POST | `/api/bookings/{id}/cancel` | Booking owner |
+
+Search parameters: `name`, `venue`, `category`, `date_from`, `date_to`, `min_price`, `max_price`.
+
+Booking request: `{"tickets": 2}`. Add-seats request: `{"seats": 50}`.
+
+## Business rules
+
+- Each event has an ID, unique case-insensitive event code, name, venue, category, date/time, ticket price and available seats.
+- Duplicate event codes are rejected on creation and update.
+- Ticket quantities must be whole numbers of at least one and cannot exceed available seats. Invalid requests leave availability unchanged.
+- Started or past events cannot be booked.
+- Successful bookings store the user, event, ticket quantity, total price at booking time, booking timestamp and status.
+- Only the booking owner may cancel before the event starts. Cancellation restores seats and changes the status to cancelled; repeated cancellation is rejected.
+
+## Security and data integrity
+
+- HS256 JWT with pinned algorithm and required `sub`, `iat`, `exp`, `iss` and `jti` claims; 30-minute expiry.
+- Environment-provided signing secret of at least 32 characters.
+- HTTP-only, SameSite=Lax cookies; Secure cookie configuration should be enabled for HTTPS deployment and compatible with local HTTP during development.
+- Salted scrypt password hashing with constant-time comparison and password length validation.
+- Uniform login errors for unknown emails and incorrect passwords, with a dummy hash check.
+- Roles retrieved from the database rather than trusted from JWT claims.
+- Atomic MongoDB seat reservation using `find_one_and_update` to prevent overselling.
+- Escaped search text and React text escaping.
+
+These are implementation design choices; mock-based tests do not independently establish production concurrency or security guarantees.
+
+## Testing and TDD
+
+The intended development cycle is Red → Green → Refactor: write a failing test for a requirement, implement the smallest change to pass it, then improve the code while keeping tests green. The actual development sequence is represented by the repository's Git history; a passing suite alone does not prove test-first development.
+
+Install test dependencies and run:
+
+```bash
+python -m pip install pytest mongomock httpx
+python -m pytest -v
+```
+
+API tests use `mongomock` configured by `tests/conftest.py`, while the running application uses persistent MongoDB.
+
+### Test report — 13 December 2026
+
+| Item | Observed result |
+|---|---|
+| Python | 3.14.3 |
+| pytest | 9.2.0 |
+| Tests collected | 70 |
+| Execution progress | 100% |
+| Visible test outcomes | PASSED |
+| Warnings | Warnings summary visible; details not captured |
+
+Test coverage areas include registration, duplicate emails, login cookies, authentication, admin authorization, event CRUD, search filters, seat additions, invalid ticket counts, sold-out and past events, booking ownership, cancellation, price calculations, password hashing and invalid JWT rejection.
+
+![Test execution — start](screenshots/tests-start.webp)
+
+![Test execution — completion](screenshots/tests-end.webp)
+
+The screenshots do not show pytest's final numerical summary or a code coverage percentage. Run `python -m pytest -q` and append the exact final summary before submission. No coverage percentage is claimed.
+
+## Deployment on Render
+
+1. Create a MongoDB Atlas cluster and database user. Configure network access for the deployment (restrict access where feasible; if using `0.0.0.0/0`, use strong credentials and least-privilege database access).
+2. Push the project to a fresh GitHub repository.
+3. In Render, choose New → Blueprint and select the repository containing `render.yaml`.
+4. Configure `MONGODB_URI`, `ADMIN_EMAILS` and the generated `SECRET_KEY` as environment variables.
+5. Open the deployed URL and verify `/health`, authentication, event management and booking flows.
+
+Free-tier services may take time to wake after inactivity. Live application: https://incubyte-test.onrender.com/
 
 ## My AI Usage
 
-_Edit this section so it is true to what you actually did. The assessment requires it._
+**Tools used:** Claude (Anthropic) and ChatGPT (OpenAI).
 
-- **Tools used:** Claude (Anthropic).
-- **How I used them:** to turn the assessment brief into an MVC FastAPI structure, draft the JWT/cookie auth middleware from my own starting snippet, generate test cases for the booking and cancellation rules, build the React frontend, and write the Render config. _Add what you changed or rejected yourself._
-- **Reflection:** _Your own view on how AI affected speed, quality and what you had to verify._
-- **Chat history:** exported unedited in `prompts/`.
+**How I used them:** Claude assisted with translating the assessment brief into a layered FastAPI architecture, drafting JWT/cookie authentication from my starting snippet, generating booking and cancellation tests, building the React frontend and preparing Render configuration. ChatGPT assisted with restructuring this README against the assessment requirements and documenting the supplied screenshots and test evidence.
+
+**Manual work and reflection:** <!-- Replace this comment with your own account of the changes you made, suggestions you rejected, debugging and verification you performed, and how AI affected your speed and code quality. -->
+
+The supplied local screenshots document application execution and automated test progress. AI-generated suggestions still require human review, particularly around authentication, booking consistency and edge cases.
+
+**Conversation history:** Place every assessment-related AI session in `prompts/` exactly as exported, or provide public share links there. Do not summarize or edit transcripts except for permitted redactions of credentials, personal information and local paths. Include the ChatGPT session used for this README. Add any other AI tools actually used.
+
+**Co-authorship:** Include the appropriate AI co-author trailer in every AI-assisted commit. For example, for this README update:
+
+```text
+docs: document EventHub setup, screenshots and test evidence
+
+Co-authored-by: ChatGPT <AI@users.noreply.github.com>
+```
 
 ## Submission checklist
 
-- [ ] Commit in Red-Green-Refactor order, adding `Co-authored-by:` trailers for AI-assisted commits
-- [ ] Export your AI chat history, unedited, into `prompts/`
-- [ ] Add screenshots and the pytest output above
-- [ ] Fresh repository whose first commit is dated after you received the assessment
+- [ ] Fresh repository with first commit after assessment receipt.
+- [ ] Genuine Red-Green-Refactor history and descriptive commits.
+- [ ] AI co-author trailers on applicable commits.
+- [ ] All AI conversation exports or share links in `prompts/`.
+- [ ] Personal AI reflection completed.
+- [ ] Exact final pytest summary recorded.
+- [ ] Additional screenshots of populated events, booking history and admin management.
+- [ ] Verify local setup from a clean clone and confirm `.env` is excluded.
+- [ ] Public repository link or verified Git bundle submitted.
+- [x] Live deployment URL provided.
+- [ ] Verify deployed admin login and booking flows.
+
+For private submission, commit all work and run:
+
+```bash
+git bundle create Jaydeep-Kumar.bundle --all
+git bundle verify Jaydeep-Kumar.bundle
+```
+
+Submit the verified bundle through the assessment submission form, or submit the public GitHub repository URL.
