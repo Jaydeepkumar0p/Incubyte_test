@@ -15,7 +15,7 @@ The application uses a monolithic architecture: FastAPI serves both the REST API
 | Field | Value |
 |---|---|
 | Email | `admin@example.com` |
-| Password | `93108080` |
+| Password | `931080` |
 | Role | Administrator |
 
 These are shared assessment-only credentials for an isolated demo environment. Regular users can register their own accounts. The admin account must already exist; `ADMIN_EMAILS` alone does not create it. Render may take time to wake after inactivity.
@@ -91,7 +91,12 @@ Pure business rules are isolated in `services/rules.py` so they can be tested in
 
 Prerequisites: Python 3.11+, Git, a running MongoDB instance or MongoDB Atlas cluster, and internet access for frontend CDN assets.
 
-Clone your repository and open its root directory.
+Clone the repository and open its root directory:
+
+```bash
+git clone https://github.com/Jaydeepkumar0p/Incubyte_test.git
+cd Incubyte_test
+```
 
 ### Windows (PowerShell)
 
@@ -204,9 +209,11 @@ API tests use `mongomock` configured by `tests/conftest.py`, while the running a
 | Python | 3.14.3 |
 | pytest | 9.2.0 |
 | Tests collected | 70 |
-| Execution progress | 100% |
-| Visible test outcomes | PASSED |
-| Warnings | Warnings summary visible; details not captured |
+| Tests passed | 70 |
+| Tests failed | 0 |
+| Pass rate | 100% |
+| Warnings | 1 |
+| Execution time | 10.39 seconds |
 
 Test coverage areas include registration, duplicate emails, login cookies, authentication, admin authorization, event CRUD, search filters, seat additions, invalid ticket counts, sold-out and past events, booking ownership, cancellation, price calculations, password hashing and invalid JWT rejection.
 
@@ -214,7 +221,13 @@ Test coverage areas include registration, duplicate emails, login cookies, authe
 
 ![Test execution — completion](screenshots/tests-end.webp)
 
-The screenshots do not show pytest's final numerical summary or a code coverage percentage. Run `python -m pytest -q` and append the exact final summary before submission. No coverage percentage is claimed.
+Final pytest output:
+
+```text
+70 passed, 1 warning in 10.39s
+```
+
+The warning is a Starlette TestClient deprecation warning related to httpx. No tests failed. The 100% pass rate is not a code coverage measurement; no coverage percentage is claimed.
 
 ## Deployment on Render
 
@@ -253,7 +266,7 @@ Co-authored-by: ChatGPT <AI@users.noreply.github.com>
 - [ ] AI co-author trailers on applicable commits.
 - [ ] All AI conversation exports or share links in `prompts/`.
 - [ ] Personal AI reflection completed.
-- [ ] Exact final pytest summary recorded.
+- [x] Exact final pytest summary recorded.
 - [ ] Additional screenshots of populated events, booking history and admin management.
 - [ ] Verify local setup from a clean clone and confirm `.env` is excluded.
 - [ ] Public repository link or verified Git bundle submitted.
