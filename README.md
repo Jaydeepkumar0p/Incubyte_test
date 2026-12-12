@@ -15,7 +15,7 @@ The application uses a monolithic architecture: FastAPI serves both the REST API
 | Field | Value |
 |---|---|
 | Email | `admin@example.com` |
-| Password | `931080` |
+| Password | `93108080` |
 | Role | Administrator |
 
 These are shared assessment-only credentials for an isolated demo environment. Regular users can register their own accounts. The admin account must already exist; `ADMIN_EMAILS` alone does not create it. Render may take time to wake after inactivity.
