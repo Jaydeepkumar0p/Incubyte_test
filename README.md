@@ -281,3 +281,15 @@ git bundle verify Jaydeep-Kumar.bundle
 ```
 
 Submit the verified bundle through the assessment submission form, or submit the public GitHub repository URL.
+
+## Live Application Screenshots
+
+### Events Dashboard
+![Events Dashboard](screenshots/events.png)
+
+### Admin Event Management
+![Admin Management](screenshots/manage.png)
+
+### My Bookings
+![My Bookings](screenshots/my-bookings.png)
+
